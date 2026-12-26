@@ -4,8 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPMCommandAllManagers(t *testing.T) {
@@ -288,10 +290,23 @@ func TestPMPreInstallCommand(t *testing.T) {
 	}
 }
 
+type fakeDirInfo struct{ name string }
+
+func (f fakeDirInfo) Name() string     { return f.name }
+func (fakeDirInfo) Size() int64        { return 0 }
+func (fakeDirInfo) Mode() os.FileMode  { return os.ModeDir | 0o755 }
+func (fakeDirInfo) ModTime() time.Time { return time.Time{} }
+func (fakeDirInfo) IsDir() bool        { return true }
+func (fakeDirInfo) Sys() any           { return nil }
+
 func TestFindBinaryAndAugmentedPath(t *testing.T) {
 	tmp := t.TempDir()
 	localBin := filepath.Join(tmp, ".local", "bin")
 	if err := os.MkdirAll(localBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	existingDir := filepath.Join(tmp, "existing")
+	if err := os.MkdirAll(existingDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	zedPath := filepath.Join(localBin, "zed")
@@ -300,7 +315,7 @@ func TestFindBinaryAndAugmentedPath(t *testing.T) {
 	}
 
 	env := Env{
-		OS:      OSLinux,
+		OS:      normalizeOS(runtime.GOOS),
 		HomeDir: tmp,
 		LookPath: func(name string) (string, error) {
 			if name == "git" {
@@ -326,28 +341,85 @@ func TestFindBinaryAndAugmentedPath(t *testing.T) {
 		t.Fatalf("expected nonexistent-tool not to be found")
 	}
 
-	aug := AugmentedPath(env, "/usr/bin")
+	sep := string(os.PathListSeparator)
+	aug := AugmentedPath(env, existingDir)
 	if !strings.Contains(aug, localBin) {
 		t.Fatalf("expected AugmentedPath %q to contain %q", aug, localBin)
 	}
-	if !strings.HasSuffix(aug, ":/usr/bin") {
-		t.Fatalf("expected AugmentedPath %q to preserve /usr/bin", aug)
+	if !strings.HasSuffix(aug, sep+existingDir) {
+		t.Fatalf("expected AugmentedPath %q to preserve %q", aug, existingDir)
 	}
-	already := AugmentedPath(env, localBin+":/usr/bin")
-	if already != localBin+":/usr/bin" {
+	already := AugmentedPath(env, localBin+sep+existingDir)
+	if already != localBin+sep+existingDir {
 		t.Fatalf("expected unchanged PATH when already present, got %q", already)
 	}
+
+	t.Run("virtual separator linux", func(t *testing.T) {
+		home := filepath.Join(filepath.FromSlash("/home"), "alice")
+		target := filepath.Join(home, ".local", "bin")
+		other := filepath.Join(filepath.FromSlash("/usr"), "bin")
+		vEnv := Env{
+			OS:      OSLinux,
+			HomeDir: home,
+			Stat: func(path string) (os.FileInfo, error) {
+				if path == target {
+					return fakeDirInfo{name: "bin"}, nil
+				}
+				return nil, os.ErrNotExist
+			},
+		}
+		missing := MissingBinDirsInPath(vEnv, other)
+		if len(missing) != 1 || missing[0] != target {
+			t.Fatalf("expected [%q], got %v", target, missing)
+		}
+		if got := AugmentedPath(vEnv, other); got != target+":"+other {
+			t.Fatalf("got %q, want %q", got, target+":"+other)
+		}
+	})
+
+	t.Run("virtual separator windows", func(t *testing.T) {
+		home := `C:\Users\alice`
+		target := filepath.Join(home, ".local", "bin")
+		other := `C:\Windows\System32`
+		vEnv := Env{
+			OS:      OSWindows,
+			HomeDir: home,
+			Stat: func(path string) (os.FileInfo, error) {
+				if path == target {
+					return fakeDirInfo{name: "bin"}, nil
+				}
+				return nil, os.ErrNotExist
+			},
+		}
+		missing := MissingBinDirsInPath(vEnv, other)
+		if len(missing) != 1 || missing[0] != target {
+			t.Fatalf("expected [%q], got %v", target, missing)
+		}
+		if got := AugmentedPath(vEnv, other); got != target+";"+other {
+			t.Fatalf("got %q, want %q", got, target+";"+other)
+		}
+		if got := AugmentedPath(vEnv, target+";"+other); got != target+";"+other {
+			t.Fatalf("expected unchanged Windows PATH, got %q", got)
+		}
+	})
 }
 
 func TestExpandPath(t *testing.T) {
 	env := Env{OS: OSLinux, HomeDir: "/home/alice"}
-	if got := ExpandPath(env, "~/.config/zed/settings.json"); got != "/home/alice/.config/zed/settings.json" {
-		t.Fatalf("got %q", got)
+	wantUnix := filepath.Join("/home/alice", ".config", "zed", "settings.json")
+	if got := ExpandPath(env, "~/.config/zed/settings.json"); got != wantUnix {
+		t.Fatalf("got %q, want %q", got, wantUnix)
 	}
 	if got := ExpandPath(env, "~"); got != "/home/alice" {
 		t.Fatalf("got %q", got)
 	}
 	if got := ExpandPath(env, "/opt/bin"); got != "/opt/bin" {
 		t.Fatalf("got %q", got)
+	}
+
+	winEnv := Env{OS: OSWindows, HomeDir: `C:\Users\alice`}
+	wantWin := filepath.Join(`C:\Users\alice`, `.config\zed\settings.json`)
+	if got := ExpandPath(winEnv, `~\.config\zed\settings.json`); got != wantWin {
+		t.Fatalf("got %q, want %q", got, wantWin)
 	}
 }

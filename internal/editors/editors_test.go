@@ -249,7 +249,7 @@ func TestInstallAstroNvim(t *testing.T) {
 	if res.BackupDir == "" || !res.Installed {
 		t.Fatalf("expected backup and install, got %+v", res)
 	}
-	if !strings.Contains(gotCmd, cfgDir) || strings.Contains(gotCmd, "~") {
+	if !strings.Contains(gotCmd, cfgDir) || strings.Contains(gotCmd, "~/") || strings.Contains(gotCmd, `~\`) {
 		t.Fatalf("expected expanded path in clone command, got %q", gotCmd)
 	}
 }
