@@ -1,25 +1,29 @@
-### Go template
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
+# Binaries and build outputs
+/devorchestrator
+/DevOrchestrator
+/DevOrchestrator-*
+/devorchestrator-*
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
+bin/
+dist/
 
-# Test binary, built with `go test -c`
+# Test and coverage artifacts
 *.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
 *.out
-/.idea
-/build
+coverage.out
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
+# IDE and OS files
+*.iml
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
 
-# Go workspace file
-go.work
-
+# Logs and local temp files
+*.log
+install.log
+*.bak

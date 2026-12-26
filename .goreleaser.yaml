@@ -1,0 +1,62 @@
+version: 2
+
+project_name: DevOrchestrator
+
+before:
+  hooks:
+    - go vet ./...
+    - go test ./...
+
+builds:
+  - id: devorchestrator
+    main: ./cmd/devorchestrator
+    binary: devorchestrator
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/theDeemoonn/DevOrchestrator/internal/version.Version={{.Version}}
+      - -X github.com/theDeemoonn/DevOrchestrator/internal/version.Commit={{.Commit}}
+      - -X github.com/theDeemoonn/DevOrchestrator/internal/version.Date={{.Date}}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - examples/*
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+changelog:
+  sort: asc
+  groups:
+    - title: Features
+      regexp: "^feat"
+    - title: Bug Fixes
+      regexp: "^fix"
+    - title: Documentation
+      regexp: "^docs"
+    - title: Other
+      order: 999
+  filters:
+    exclude:
+      - "^chore:"
+      - "^test:"

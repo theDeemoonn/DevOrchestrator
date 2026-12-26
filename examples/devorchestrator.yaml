@@ -1,0 +1,61 @@
+# Пример декларативного профиля DevOrchestrator v1.0.0
+# Применить:   devorchestrator profile apply -f examples/devorchestrator.yaml
+# Предпросмотр: devorchestrator profile apply -f examples/devorchestrator.yaml --dry-run
+# Проверить:   devorchestrator profile validate -f examples/devorchestrator.yaml
+
+version: 1
+name: fullstack-ai-workstation
+
+stacks:
+  - essential
+  - go
+  - python
+  - ai
+
+terminals:
+  - rex
+  - starship
+
+editors:
+  - zed
+
+agents:
+  - claude-code
+  - codex
+  - opencode
+  - pi
+
+harnesses:
+  - rex
+  - herdr
+  - t3-code
+
+tools:
+  - git
+  - gh
+  - ripgrep
+  - fd
+  - fzf
+  - jq
+  - lazygit
+
+plugins:
+  zed: true
+  vscode: false
+  rex_skills: true
+  reload_rex_conf: true
+  neovim_astro: false
+  rex_theme: "catppuccin mocha"
+  zed_extra:
+    - catppuccin
+    - catppuccin-icons
+    - git-firefly
+  vscode_extra: []
+  rex_plugins:
+    - rex-open
+    - rex-extensions
+
+options:
+  include_optional: false
+  concurrency: 4
+  force: false
